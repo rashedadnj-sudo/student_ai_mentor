@@ -28,7 +28,7 @@ jobs:
           mkdir -p _backup
           cp pubspec.yaml _backup/
           cp -r lib _backup/
-          flutter create --platforms=android --project-name student_ai_mentor .
+          flutter create --platforms=android --org com.rashedadnj --project-name student_ai_mentor .
           cp _backup/pubspec.yaml .
           rm -rf lib
           cp -r _backup/lib .
