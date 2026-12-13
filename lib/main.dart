@@ -1,11 +1,220 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'models/app_models.dart';
-import 'services/storage_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(const StudentAIMentorApp());
 }
 
+// ==========================================
+// ১. ডাটা মডেল (Models)
+// ==========================================
+enum TopicStatus { notStarted, inProgress, completed, needsRevision }
+
+class SyllabusTopic {
+  String id;
+  String subject;
+  String chapter;
+  String title;
+  TopicStatus status;
+
+  SyllabusTopic({
+    required this.id,
+    required this.subject,
+    required this.chapter,
+    required this.title,
+    this.status = TopicStatus.notStarted,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'subject': subject,
+        'chapter': chapter,
+        'title': title,
+        'status': status.index,
+      };
+
+  factory SyllabusTopic.fromJson(Map<String, dynamic> json) => SyllabusTopic(
+        id: json['id'],
+        subject: json['subject'],
+        chapter: json['chapter'],
+        title: json['title'],
+        status: TopicStatus.values[json['status'] ?? 0],
+      );
+}
+
+class RoutineTask {
+  String id;
+  String title;
+  String timeSlot;
+  bool isCompleted;
+  bool isBreak;
+
+  RoutineTask({
+    required this.id,
+    required this.title,
+    required this.timeSlot,
+    this.isCompleted = false,
+    this.isBreak = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'timeSlot': timeSlot,
+        'isCompleted': isCompleted,
+        'isBreak': isBreak,
+      };
+
+  factory RoutineTask.fromJson(Map<String, dynamic> json) => RoutineTask(
+        id: json['id'],
+        title: json['title'],
+        timeSlot: json['timeSlot'],
+        isCompleted: json['isCompleted'] ?? false,
+        isBreak: json['isBreak'] ?? false,
+      );
+}
+
+// ==========================================
+// ২. অফলাইন স্টোরেজ সার্ভিস (SharedPreferences)
+// ==========================================
+class StorageService {
+  static const String _syllabusKey = 'ssc_syllabus_data';
+  static const String _routineKey = 'daily_routine_data';
+  static const String _langKey = 'app_language_bn';
+  static const String _themeKey = 'app_dark_mode';
+
+  static List<SyllabusTopic> getDefaultSyllabus() {
+    return [
+      SyllabusTopic(
+        id: '1',
+        subject: 'Physics',
+        chapter: 'Ch 1: Physical Quantities',
+        title: 'Measurements & Errors',
+      ),
+      SyllabusTopic(
+        id: '2',
+        subject: 'Physics',
+        chapter: 'Ch 2: Motion',
+        title: 'Equations of Motion',
+        status: TopicStatus.completed,
+      ),
+      SyllabusTopic(
+        id: '3',
+        subject: 'General Math',
+        chapter: 'Ch 3: Algebraic Expressions',
+        title: 'Factorization & Formulas',
+        status: TopicStatus.needsRevision,
+      ),
+      SyllabusTopic(
+        id: '4',
+        subject: 'Chemistry',
+        chapter: 'Ch 3: Structure of Matter',
+        title: 'Atomic Models',
+        status: TopicStatus.inProgress,
+      ),
+      SyllabusTopic(
+        id: '5',
+        subject: 'English 1st',
+        chapter: 'Unit 1',
+        title: 'Father of the Nation',
+      ),
+    ];
+  }
+
+  static List<RoutineTask> getDefaultRoutine() {
+    return [
+      RoutineTask(
+        id: '1',
+        title: 'Morning Revision (Math Formulas)',
+        timeSlot: '06:30 AM - 07:30 AM',
+      ),
+      RoutineTask(
+        id: '2',
+        title: 'Short Break & Breakfast',
+        timeSlot: '07:30 AM - 08:30 AM',
+        isBreak: true,
+      ),
+      RoutineTask(
+        id: '3',
+        title: 'Physics Chapter 2 Practice',
+        timeSlot: '04:00 PM - 05:30 PM',
+      ),
+      RoutineTask(
+        id: '4',
+        title: 'Sleep Time (8 Hours Target)',
+        timeSlot: '10:30 PM - 06:30 AM',
+        isBreak: true,
+      ),
+    ];
+  }
+
+  static Future<void> saveSyllabus(List<SyllabusTopic> list) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(list.map((e) => e.toJson()).toList());
+    await prefs.setString(_syllabusKey, encoded);
+  }
+
+  static Future<List<SyllabusTopic>> loadSyllabus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(_syllabusKey);
+    if (data == null) return getDefaultSyllabus();
+    final List decoded = jsonDecode(data);
+    return decoded.map((e) => SyllabusTopic.fromJson(e)).toList();
+  }
+
+  static Future<void> saveRoutine(List<RoutineTask> list) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(list.map((e) => e.toJson()).toList());
+    await prefs.setString(_routineKey, encoded);
+  }
+
+  static Future<List<RoutineTask>> loadRoutine() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(_routineKey);
+    if (data == null) return getDefaultRoutine();
+    final List decoded = jsonDecode(data);
+    return decoded.map((e) => RoutineTask.fromJson(e)).toList();
+  }
+
+  static Future<void> saveSettings(bool isBangla, bool isDark) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_langKey, isBangla);
+    await prefs.setBool(_themeKey, isDark);
+  }
+
+  static Future<Map<String, bool>> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'isBangla': prefs.getBool(_langKey) ?? true,
+      'isDark': prefs.getBool(_themeKey) ?? false,
+    };
+  }
+
+  static Future<void> resetAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_syllabusKey);
+    await prefs.remove(_routineKey);
+    await prefs.remove(_langKey);
+    await prefs.remove(_themeKey);
+  }
+}
+
+String toBnDigits(Object input, bool isBangla) {
+  final str = input.toString();
+  if (!isBangla) return str;
+  const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  var out = str;
+  for (int i = 0; i < 10; i++) {
+    out = out.replaceAll(en[i], bn[i]);
+  }
+  return out;
+}
+
+// ==========================================
+// ৩. মূল অ্যাপ (Main App)
+// ==========================================
 class StudentAIMentorApp extends StatefulWidget {
   const StudentAIMentorApp({super.key});
 
@@ -106,18 +315,9 @@ class _StudentAIMentorAppState extends State<StudentAIMentorApp> {
   }
 }
 
-String toBnDigits(Object input, bool isBangla) {
-  final str = input.toString();
-  if (!isBangla) return str;
-  const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-  var out = str;
-  for (int i = 0; i < 10; i++) {
-    out = out.replaceAll(en[i], bn[i]);
-  }
-  return out;
-}
-
+// ==========================================
+// ৪. নেভিগেশন (Bottom Navigation)
+// ==========================================
 class MainNavigationScreen extends StatefulWidget {
   final bool isBangla;
   final bool isDark;
@@ -234,7 +434,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 }
 
 // ==========================================
-// ১. হোম ড্যাশবোর্ড (Home Dashboard)
+// স্ক্রিন ১: হোম ড্যাশবোর্ড
 // ==========================================
 class HomeDashboardScreen extends StatelessWidget {
   final bool isBangla;
@@ -418,7 +618,7 @@ class HomeDashboardScreen extends StatelessWidget {
 }
 
 // ==========================================
-// ২. আমার পড়াশোনা (My Study)
+// স্ক্রিন ২: আমার পড়াশোনা
 // ==========================================
 class MyStudyScreen extends StatelessWidget {
   final bool isBangla;
@@ -536,7 +736,7 @@ class MyStudyScreen extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: statusColor(topic.status).withValues(alpha: 0.15),
+                      backgroundColor: statusColor(topic.status).withAlpha(38),
                       child: Icon(Icons.book, color: statusColor(topic.status)),
                     ),
                     title: Text(
@@ -583,7 +783,7 @@ class MyStudyScreen extends StatelessWidget {
 }
 
 // ==========================================
-// ৩. দৈনিক রুটিন (Daily Routine)
+// স্ক্রিন ৩: দৈনিক রুটিন
 // ==========================================
 class RoutineScreen extends StatelessWidget {
   final bool isBangla;
@@ -723,7 +923,7 @@ class RoutineScreen extends StatelessWidget {
 }
 
 // ==========================================
-// ৪. AI মেণ্টর (Offline Rule-based Engine)
+// স্ক্রিন ৪: AI মেণ্টর
 // ==========================================
 class AIMentorScreen extends StatelessWidget {
   final bool isBangla;
@@ -871,7 +1071,7 @@ class AIMentorScreen extends StatelessWidget {
 }
 
 // ==========================================
-// ৫. ওয়েলনেস ও সেটিংস (Wellness & Settings)
+// স্ক্রিন ৫: ওয়েলনেস ও সেটিংস
 // ==========================================
 class WellnessSettingsScreen extends StatelessWidget {
   final bool isBangla;
